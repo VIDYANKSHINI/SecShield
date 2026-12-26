@@ -1,0 +1,75 @@
+rules:
+  - id: secshield-js-sqli-template-literal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Potential SQL injection via template literal interpolation in database query.
+    metadata:
+      category: Injection
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query(`...${$INPUT}...`, ...)
+          - pattern: $DB.execute(`...${$INPUT}...`, ...)
+      - pattern-regex: "(?i)(SELECT|INSERT|UPDATE|DELETE)\\b"
+
+  - id: secshield-py-sqli-fstring
+    languages: [python]
+    severity: ERROR
+    message: Potential SQL injection via f-string or format string passed to execute().
+    metadata:
+      category: Injection
+      confidence: HIGH
+    pattern-either:
+      - pattern: $CURSOR.execute(f"...", ...)
+      - pattern: $CURSOR.execute("...".format(...), ...)
+      - pattern: $CURSOR.execute("..." % ..., ...)
+
+  - id: secshield-js-xss-innerhtml
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Direct HTML injection via innerHTML or dangerouslySetInnerHTML may enable XSS.
+    metadata:
+      category: XSS
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: $EL.outerHTML = $VAL
+      - pattern: "dangerouslySetInnerHTML={{ __html: $VAL }}"
+
+  - id: secshield-js-express-admin-missing-auth
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Express /admin route handler may be missing server-side authentication/role middleware.
+    metadata:
+      category: Authorization
+      confidence: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: app.$METHOD($PATH, ($REQ, $RES) => { ... })
+          - pattern: router.$METHOD($PATH, ($REQ, $RES) => { ... })
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: "^['\"`]/admin"
+
+  - id: secshield-py-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess call with shell=True can allow command injection when inputs are untrusted.
+    metadata:
+      category: Injection
+      confidence: HIGH
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: subprocess.call(..., shell=True, ...)
+
+  - id: secshield-js-eval-usage
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Dynamic code execution using eval() or Function() introduces code injection risk.
+    metadata:
+      category: Injection
+      confidence: HIGH
+    pattern-either:
+      - pattern: eval($INPUT)
+      - pattern: new Function(...)
