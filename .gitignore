@@ -10,3 +10,4 @@ __pycache__/
 
 # SecShield temporary raw scanner outputs
 .secshield-tmp/
+secshield-report.json
