@@ -1,0 +1,12 @@
+# Python virtual environment & cache
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets & environment files (NEVER commit these)
+.env
+*.env
+
+# SecShield temporary raw scanner outputs
+.secshield-tmp/
