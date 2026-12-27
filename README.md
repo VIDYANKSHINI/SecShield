@@ -12,7 +12,7 @@
 
 *`Detect → Understand → Scan & Verify → Report → Guide (AI Fix Prompt) → Retest`*
 
-[Architecture](#architecture) • [Live Results](#verified-live-results) • [Quick Start](#quick-start) • [CLI Reference](#cli-reference) • [Security Principles](#security--engineering-guarantees) • [Roadmap](#roadmap)
+[Why SecShield?](#why-secshield) • [Screenshots](#screenshots) • [Architecture](#architecture) • [Quick Start](#quick-start) • [CLI Reference](#cli-reference) • [Roadmap](#roadmap)
 
 </div>
 
@@ -20,20 +20,43 @@
 
 ## Why SecShield?
 
-AI coding assistants (Cursor, Claude Code, GitHub Copilot, Lovable, Bolt) accelerate full-stack shipping — but frequently introduce **silent security gaps**: exposed `.env` credentials, frontend-only `/admin` checks, SQL injection, reflected/DOM XSS, negative order totals, and unsafe file uploads.
+Today, anyone can build a full website in minutes using AI coding tools (Cursor, Claude Code, GitHub Copilot, Lovable, Bolt). The app **looks great and works when you click around** — but AI often forgets hidden security locks:
 
-**SecShield does not reinvent scanners.** It orchestrates industry-standard tools (`Gitleaks`, `Semgrep`, `Trivy`, hardened Docker dynamic attack probes, and optional `OWASP ZAP`), maps findings onto an **Application Security Blueprint**, enforces **strict evidence-backed verdicts** (`PASS` | `FAIL` | `NOT VERIFIED`), and posts copy-paste remediation prompts straight into your Pull Request.
+- 🔑 **Exposed secrets:** Leaving an API key or `.env` password right inside the code where anyone can steal it.
+- 🚪 **Fake admin protection:** Hiding the "Admin" button on the screen, while leaving the backend URL (`/api/admin/users`) open to everyone.
+- 💸 **Broken payment/order math:** Allowing someone to order **`-5` items** and get a negative bill (free credit).
+- 📎 **Unsafe uploads & scripts:** Accepting dangerous files like `shell.php` or unescaped `<script>` tags (XSS).
 
-| Traditional Scanners | SecShield |
+**SecShield acts like an automatic security inspector built right into GitHub.** Every time you push code or open a Pull Request, it:
+1. **Runs trusted scanners** (`Gitleaks`, `Semgrep`, `Trivy`) + optional **live attack tests** inside a safe, locked-down Docker container.
+2. **Checks real security controls** and labels each one honestly as **`PASS`**, **`FAIL`**, or **`NOT VERIFIED`** (never guessing!).
+3. **Posts one clean report inside your PR**, blocks risky merges, and gives you a **copy-paste fix prompt** so your AI editor can fix the bug immediately.
+4. **Re-checks on your next push** to prove what is **`Fixed`**, **`Still Open`**, or **`New`**.
+
+| Without SecShield (or Raw Scanners) | With SecShield |
 | :--- | :--- |
-| Dump raw, noisy alerts across multiple tools | Normalizes, deduplicates, and ranks findings into one unified JSON schema |
-| Can leak raw secrets when snippets are printed | Redacts credentials **before** JSON output, LLM requests, PR comments, or artifacts |
-| Silently look "clean" if a scanner crashes | Tracks `ScannerRun` health (`ok` / `failed` / `timeout` / `skipped`) and forces `REVIEW_REQUIRED` |
-| Static checks miss broken auth & business logic | Runs targeted dynamic attack probes inside a hardened, resource-capped Docker sandbox |
-| Leave developers guessing how to fix findings | Generates copy-paste fix prompts tailored for Cursor, Claude Code, and GitHub Copilot |
-| Flat list of alerts on every commit | Tracks **`New` / `Still Open` / `Fixed`** retest deltas using stable line-independent fingerprints |
+| Confusing, noisy alerts scattered across multiple tools | One clean, ranked report right inside your GitHub Pull Request |
+| Printing error snippets can accidentally leak secrets | Masks secrets **before** saving JSON, calling AI, or posting comments |
+| A crashed scanner quietly looks like "0 bugs found" | Flags failed/skipped tools clearly and never fakes a `PASS` |
+| Static checks miss open `/admin` URLs & negative-price bugs | Attacks your running app safely inside an isolated Docker sandbox |
+| You have to figure out how to fix every alert yourself | Gives copy-paste fix prompts built for Cursor, Claude Code & Copilot |
+| Every commit restarts from scratch | Tracks **`New` / `Still Open` / `Fixed`** automatically across commits |
 
-> **Zero Dashboard, Zero Infra Bloat:** SecShield runs completely stateless inside **GitHub Actions** (single updatable PR comment + Checks API status gate + Actions Job Summary + JSON artifact). No Redis, Celery, PostgreSQL, or Kubernetes required.
+> **Simple & Lightweight:** Runs completely inside **GitHub Actions** — no extra dashboard, database, Redis, Celery, or Kubernetes to set up.
+
+---
+
+## Screenshots
+
+*Rendered directly from verified live GitHub Actions runs on this repository:*
+
+### 1. Catching & Blocking Seeded Vulnerabilities (`demo-app/` — [Run #52152758431](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52152758431))
+
+![SecShield BLOCKED report for demo-app showing 6 HIGH findings and 4/4 scanners OK](docs/assets/demo-app-blocked-report.svg)
+
+### 2. Clean PR Check & Verification Metrics (PR #3 — [Run #52154947733](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52154947733))
+
+![SecShield PASS PR comment showing 3/3 scanners OK and 14816 ms scan time](docs/assets/secshield-pass-report.svg)
 
 ---
 
@@ -112,6 +135,7 @@ Each finding includes redacted evidence details and a collapsible copy-paste **A
 ```text
 SecShield/
 ├── .github/workflows/secshield.yml   # CI: self-check + demo-app Docker sandbox verification
+├── docs/assets/                      # Visual report previews rendered from live CI runs
 ├── secshield/
 │   ├── main.py                       # CLI orchestration entrypoint
 │   ├── __main__.py                   # Enables `python -m secshield`

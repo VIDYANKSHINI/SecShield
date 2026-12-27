@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .card { fill: #161b22; stroke: #30363d; stroke-width: 1.5; }
+      .header-bg { fill: #1c2128; }
+      .title { fill: #f0f6fc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; }
+      .sub { fill: #8b949e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12.5px; }
+      .sec { fill: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; }
+      .th { fill: #8b949e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 600; }
+      .td { fill: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+      .badge-ok { fill: #122d1e; stroke: #3fb950; stroke-width: 1; }
+      .badge-ok-txt { fill: #56d364; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; }
+      .row-line { stroke: #21262d; stroke-width: 1; }
+      .note { fill: #56d364; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="960" height="300" rx="12"/>
+  <rect class="card" x="20" y="20" width="920" height="260" rx="10"/>
+  <path class="header-bg" d="M21 30 a9 9 0 0 1 9 -9 h900 a9 9 0 0 1 9 9 v42 h-918 z"/>
+  <line class="row-line" x1="20" y1="72" x2="940" y2="72"/>
+
+  <text class="title" x="42" y="52">github-actions[bot] · SecShield Check —</text>
+  <rect x="448" y="32" width="66" height="25" rx="12.5" class="badge-ok"/>
+  <text class="badge-ok-txt" x="481" y="48" text-anchor="middle">PASS</text>
+  <text class="sub" x="918" y="50" text-anchor="end">PR #3 · Run #52154947733 · Commit afe7e20c77c0</text>
+
+  <!-- Left: Scanner Health -->
+  <text class="sec" x="42" y="102">Scanner Health</text>
+  <rect x="42" y="114" width="440" height="26" rx="4" fill="#0d1117"/>
+  <text class="th" x="56" y="131">SCANNER</text>
+  <text class="th" x="180" y="131">STATUS</text>
+  <text class="th" x="275" y="131">FINDINGS</text>
+  <text class="th" x="392" y="131">DURATION</text>
+
+  <line class="row-line" x1="42" y1="170" x2="482" y2="170"/>
+  <text class="td" x="56" y="158">gitleaks</text>
+  <rect x="180" y="145" width="38" height="18" rx="9" class="badge-ok"/><text class="badge-ok-txt" x="199" y="158" text-anchor="middle">ok</text>
+  <text class="td" x="302" y="158">0</text>
+  <text class="td" x="392" y="158">73 ms</text>
+
+  <line class="row-line" x1="42" y1="202" x2="482" y2="202"/>
+  <text class="td" x="56" y="190">semgrep</text>
+  <rect x="180" y="177" width="38" height="18" rx="9" class="badge-ok"/><text class="badge-ok-txt" x="199" y="190" text-anchor="middle">ok</text>
+  <text class="td" x="302" y="190">0</text>
+  <text class="td" x="392" y="190">1978 ms</text>
+
+  <text class="td" x="56" y="222">trivy</text>
+  <rect x="180" y="209" width="38" height="18" rx="9" class="badge-ok"/><text class="badge-ok-txt" x="199" y="222" text-anchor="middle">ok</text>
+  <text class="td" x="302" y="222">0</text>
+  <text class="td" x="392" y="222">12765 ms</text>
+
+  <!-- Right: Verification Metrics -->
+  <text class="sec" x="518" y="102">Verification Metrics</text>
+  <rect x="518" y="114" width="400" height="118" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <text class="th" x="540" y="144">TOTAL SCAN TIME</text>
+  <text class="title" x="540" y="172">14,816 ms</text>
+  <text class="th" x="720" y="144">SCANNERS OK</text>
+  <text class="title" x="720" y="172">3 / 3</text>
+  <line class="row-line" x1="540" y1="188" x2="896" y2="188"/>
+  <text class="sub" x="540" y="212">Controls Verified (PASS / FAIL / NOT VERIFIED):  0 / 0 / 0</text>
+
+  <rect x="42" y="242" width="876" height="28" rx="6" fill="#122d1e" stroke="#2ea043" stroke-width="1"/>
+  <text class="note" x="480" y="261" text-anchor="middle">All executed static scanners completed cleanly with zero findings. Ready to merge.</text>
+</svg>
