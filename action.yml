@@ -1,5 +1,5 @@
 name: SecShield Security Verification
-description: Verify security controls in AI-generated web apps using Gitleaks, Semgrep, Trivy, optional Docker dynamic checks, and evidence-backed AI blueprints.
+description: "Automated security verification for AI-generated web apps using Gitleaks, Semgrep, Trivy, optional Docker dynamic checks, and evidence-backed AI blueprints."
 author: VIDYANKSHINI
 
 branding:

@@ -2,7 +2,7 @@
 
 # 🛡️ SecShield
 
-**An AI-Powered, GitHub-Native Security Control Verification Platform for AI-Generated Web Applications**
+**Automated Security Verification for AI-Generated Web Apps**
 
 [![SecShield Security Verification](https://github.com/VIDYANKSHINI/SecShield/actions/workflows/secshield.yml/badge.svg)](https://github.com/VIDYANKSHINI/SecShield/actions/workflows/secshield.yml)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
