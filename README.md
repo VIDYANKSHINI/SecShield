@@ -12,7 +12,7 @@
 
 *`Detect → Understand → Scan & Verify → Report → Guide (AI Fix Prompt) → Retest`*
 
-[Why SecShield?](#why-secshield) • [Screenshots](#screenshots) • [Architecture](#architecture) • [Quick Start](#quick-start) • [CLI Reference](#cli-reference) • [Roadmap](#roadmap)
+[Why SecShield?](#why-secshield) • [Use on Your Repo](#use-secshield-on-your-own-repo-60-seconds) • [Screenshots](#screenshots) • [Architecture](#architecture) • [CLI Reference](#cli-reference) • [Roadmap](#roadmap)
 
 </div>
 
@@ -43,6 +43,47 @@ Today, anyone can build a full website in minutes using AI coding tools (Cursor,
 | Every commit restarts from scratch | Tracks **`New` / `Still Open` / `Fixed`** automatically across commits |
 
 > **Simple & Lightweight:** Runs completely inside **GitHub Actions** — no extra dashboard, database, Redis, Celery, or Kubernetes to set up.
+
+---
+
+## Use SecShield on Your Own Repo (60 Seconds)
+
+Built an app with Cursor, Copilot, Lovable, or Bolt and want to check it on GitHub? **You don't need to copy any SecShield code.**
+
+1. In **your project's repository**, create one file: **`.github/workflows/security.yml`**
+2. Paste this YAML:
+
+```yaml
+name: SecShield Security Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: VIDYANKSHINI/SecShield@main
+        with:
+          target: .
+          fail-on-high: "true"
+          # Optional: add a free-tier GEMINI_API_KEY in Repo Settings -> Secrets -> Actions
+          # SecShield still works at $0 even without any API key!
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+3. **Push to GitHub or open a Pull Request.** SecShield automatically installs `Gitleaks`, `Semgrep`, and `Trivy`, runs custom AI-code rules, builds your Security Blueprint, posts **one clean PR comment** with copy-paste fix prompts, and blocks PRs with `CRITICAL`/`HIGH` findings.
+
+> **Have a `docker-compose.yml`?** Add `dynamic: "true"` (and optionally `zap: "true"`) under `with:` to also run live attack probes inside a locked-down container!
+> **Want to test locally without GitHub?** See [Quick Start](#quick-start) below.
 
 ---
 
@@ -135,6 +176,7 @@ Each finding includes redacted evidence details and a collapsible copy-paste **A
 ```text
 SecShield/
 ├── .github/workflows/secshield.yml   # CI: self-check + demo-app Docker sandbox verification
+├── action.yml                        # Reusable Composite GitHub Action for any external repo
 ├── docs/assets/                      # Visual report previews rendered from live CI runs
 ├── secshield/
 │   ├── main.py                       # CLI orchestration entrypoint
@@ -271,6 +313,6 @@ In CI, rules are additionally validated with `semgrep --validate --config rules`
 - [x] **Phase 4 — Metrics, Retest Delta & Polish:** Verification metrics, fingerprint-based `Fixed / Still Open / New` delta, path-traversal-safe snippet lookup, specialized prompt templates
 
 ### Possible Future Enhancements
-- Package SecShield as a reusable GitHub Action (`action.yml`) for one-step adoption in external repositories
 - Optional SARIF export for native GitHub Code Scanning / Security tab integration
 - Automated baseline artifact lookup across consecutive PR commits
+- Additional language-specific custom Semgrep rules (Go, Java, PHP)
