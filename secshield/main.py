@@ -8,6 +8,10 @@ import sys
 import uuid
 from pathlib import Path
 
+from secshield.ai_engine.blueprint import build_blueprint
+from secshield.ai_engine.evaluator import evaluate_blueprint
+from secshield.ai_engine.llm_client import LLMClient, load_llm_config
+from secshield.ai_engine.prompt_generator import populate_remediation_prompts
 from secshield.normalizer import build_report
 from secshield.reporter import (
     create_check_run,
@@ -92,6 +96,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--run-id", default=None, help="Run identifier (defaults to GITHUB_RUN_ID or UUID).")
     parser.add_argument("--commit-sha", default=None, help="Commit SHA (defaults to GITHUB_SHA or git rev-parse).")
     parser.add_argument("--fixtures-dir", type=Path, default=None, help="Read raw gitleaks/semgrep/trivy JSON from fixtures instead of running tools.")
+    parser.add_argument("--no-ai", action="store_true", help="Disable LLM calls and use deterministic blueprint/prompt fallbacks only.")
     parser.add_argument("--post-github", action="store_true", help="Post/update PR comment and create Check Run using GitHub environment variables.")
     parser.add_argument("--fail-on-high", action="store_true", help="Exit with code 1 when status is BLOCKED (Critical or High findings).")
     return parser.parse_args(argv)
@@ -129,6 +134,28 @@ def main(argv: list[str] | None = None) -> int:
         raw_trivy=tv_raw,
         target_dir=target_dir,
     )
+
+    llm_cfg = load_llm_config(disabled=args.no_ai)
+    llm_client = LLMClient(llm_cfg) if llm_cfg else None
+    blueprint_features, blueprint_mode = build_blueprint(target_dir, llm_client=llm_client)
+    report.blueprint = evaluate_blueprint(
+        blueprint_features,
+        report.findings,
+        report.scanners,
+        llm_client=llm_client,
+    )
+    populate_remediation_prompts(report.findings, llm_client=llm_client)
+
+    passed_controls = sum(
+        1 for feat in report.blueprint for ctrl in feat.controls if ctrl.verdict == "PASS"
+    )
+    not_verified_controls = sum(
+        1 for feat in report.blueprint for ctrl in feat.controls if ctrl.verdict == "NOT VERIFIED"
+    )
+    incomplete_scanners = sum(1 for run in report.scanners if run.status != "ok")
+    report.summary.passed = passed_controls
+    report.summary.not_verified = not_verified_controls + incomplete_scanners
+    print(f"[secshield] Blueprint mode: {blueprint_mode}", file=sys.stderr)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report.model_dump_json(indent=2), encoding="utf-8")
