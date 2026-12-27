@@ -74,6 +74,31 @@ class Summary(BaseModel):
     low: int = Field(ge=0, default=0)
 
 
+class RetestDelta(BaseModel):
+    """Comparison against a previous SecShieldReport using stable fingerprints."""
+
+    baseline_commit_sha: str
+    new_count: int = Field(ge=0, default=0)
+    still_open_count: int = Field(ge=0, default=0)
+    fixed_count: int = Field(ge=0, default=0)
+    new_finding_ids: list[str] = Field(default_factory=list)
+    still_open_finding_ids: list[str] = Field(default_factory=list)
+    fixed_fingerprints: list[str] = Field(default_factory=list)
+
+
+class RunMetrics(BaseModel):
+    """Latency, scanner health, control coverage, and optional retest delta."""
+
+    total_duration_ms: int = Field(ge=0, default=0)
+    scanners_ok: int = Field(ge=0, default=0)
+    scanners_total: int = Field(ge=0, default=0)
+    controls_total: int = Field(ge=0, default=0)
+    controls_passed: int = Field(ge=0, default=0)
+    controls_failed: int = Field(ge=0, default=0)
+    controls_not_verified: int = Field(ge=0, default=0)
+    delta: RetestDelta | None = None
+
+
 class SecShieldReport(BaseModel):
     """Root unified JSON output for a single SecShield run."""
 
@@ -84,3 +109,4 @@ class SecShieldReport(BaseModel):
     scanners: list[ScannerRun] = Field(default_factory=list)
     blueprint: list[BlueprintFeature] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    metrics: RunMetrics | None = None
