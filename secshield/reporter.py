@@ -57,6 +57,32 @@ def format_markdown_report(
             )
         lines.append("")
 
+    if report.metrics:
+        m = report.metrics
+        lines.extend(
+            [
+                "### Verification Metrics",
+                "| Total Scan Time | Scanners OK | Controls Verified (PASS / FAIL / NOT VERIFIED) |",
+                "| ---: | :---: | :---: |",
+                (
+                    f"| {m.total_duration_ms} ms | {m.scanners_ok} / {m.scanners_total} | "
+                    f"{m.controls_passed} / {m.controls_failed} / {m.controls_not_verified} |"
+                ),
+                "",
+            ]
+        )
+        if m.delta:
+            d = m.delta
+            lines.extend(
+                [
+                    f"### Retest Delta (vs `{d.baseline_commit_sha[:12]}`)",
+                    "| New | Still Open | Fixed |",
+                    "| ---: | ---: | ---: |",
+                    f"| {d.new_count} | {d.still_open_count} | {d.fixed_count} |",
+                    "",
+                ]
+            )
+
     if report.blueprint:
         lines.extend(
             [

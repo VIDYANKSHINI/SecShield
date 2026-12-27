@@ -66,6 +66,18 @@ def _template_prompt(finding: Finding) -> str:
             "Harden the flagged configuration to follow least-privilege and secure-by-default container/IaC settings."
         )
         test_hint = "Re-run Trivy config checks and confirm the service still builds and starts cleanly."
+    elif cat == "business logic":
+        requirement = (
+            "Enforce strict server-side validation for positive integers/amounts (reject negative or zero "
+            "quantities and client-supplied prices). Recompute totals from authoritative server-side pricing."
+        )
+        test_hint = "Add tests confirming negative quantity, zero price, and tampered totals return HTTP 400."
+    elif cat == "file upload":
+        requirement = (
+            "Enforce a strict file extension and MIME-type allowlist, reject executable extensions "
+            "(`.php`, `.sh`, `.exe`, `.js`), strip directory paths from filenames, and generate safe random storage names."
+        )
+        test_hint = "Add tests confirming `.php` and `../` path-traversal filenames are rejected while valid images succeed."
     else:
         requirement = "Remediate the reported security weakness following least-privilege and strict server-side validation."
         test_hint = "Add a unit or integration test verifying the unsafe behavior is blocked without breaking existing functionality."

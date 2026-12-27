@@ -12,6 +12,7 @@ from secshield.ai_engine.blueprint import build_blueprint
 from secshield.ai_engine.evaluator import evaluate_blueprint
 from secshield.ai_engine.llm_client import LLMClient, load_llm_config
 from secshield.ai_engine.prompt_generator import populate_remediation_prompts
+from secshield.metrics import compute_metrics, load_baseline_report
 from secshield.normalizer import build_report
 from secshield.reporter import (
     create_check_run,
@@ -101,6 +102,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--zap", action="store_true", help="Also run OWASP ZAP baseline scan inside Docker (requires --dynamic).")
     parser.add_argument("--sandbox-url", default="http://127.0.0.1:3000", help="Base URL exposed by the target docker-compose sandbox.")
     parser.add_argument("--no-ai", action="store_true", help="Disable LLM calls and use deterministic blueprint/prompt fallbacks only.")
+    parser.add_argument("--baseline-report", type=Path, default=None, help="Optional previous secshield-report.json to compute Fixed / Still Open / New retest delta.")
     parser.add_argument("--post-github", action="store_true", help="Post/update PR comment and create Check Run using GitHub environment variables.")
     parser.add_argument("--fail-on-high", action="store_true", help="Exit with code 1 when status is BLOCKED (Critical or High findings).")
     return parser.parse_args(argv)
@@ -165,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
         llm_client=llm_client,
     )
     populate_remediation_prompts(report.findings, llm_client=llm_client)
+
+    baseline = load_baseline_report(args.baseline_report)
+    report.metrics = compute_metrics(report, baseline=baseline)
 
     passed_controls = sum(
         1 for feat in report.blueprint for ctrl in feat.controls if ctrl.verdict == "PASS"
