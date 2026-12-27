@@ -55,13 +55,13 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
         run: pytest -q
 
-      - name: Run SecShield static pipeline
+      - name: Run SecShield self-check
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python -m secshield \
-            --target . \
+            --target secshield \
             --rules-dir rules \
             --output secshield-report.json \
             --post-github \
@@ -73,3 +73,60 @@ jobs:
         with:
           name: secshield-report
           path: secshield-report.json
+
+  demo-app-sandbox:
+    name: Demo App Dynamic Sandbox Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Gitleaks
+        run: |
+          GITLEAKS_VERSION="8.21.2"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+
+      - name: Install Semgrep
+        run: pip install semgrep
+
+      - name: Install Trivy
+        run: curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+
+      - name: Verify SecShield catches seeded demo-app vulnerabilities
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set +e
+          python -m secshield \
+            --target demo-app \
+            --rules-dir rules \
+            --dynamic \
+            --output demo-app-report.json \
+            --fail-on-high
+          EXIT_CODE=$?
+          set -e
+          echo "demo-app exit code: $EXIT_CODE"
+          if [ "$EXIT_CODE" -ne 1 ]; then
+            echo "ERROR: Expected demo-app to be BLOCKED (exit code 1), got $EXIT_CODE"
+            exit 1
+          fi
+
+      - name: Upload demo-app verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-app-report
+          path: demo-app-report.json

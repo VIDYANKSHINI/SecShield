@@ -38,6 +38,15 @@ python -m secshield --target . --rules-dir rules --output secshield-report.json
 python -m secshield --target . --rules-dir rules --no-ai --output secshield-report.json
 ```
 
+### Run Dynamic Sandbox Verification (Phase 3)
+```bash
+# Spins up target/docker-compose.yml with CPU/RAM caps and runs dynamic attack probes
+python -m secshield --target demo-app --rules-dir rules --dynamic --output demo-app-report.json
+
+# Include OWASP ZAP baseline scan inside Docker
+python -m secshield --target demo-app --rules-dir rules --dynamic --zap --output demo-app-report.json
+```
+
 ### GitHub Secrets Setup (Optional for Live AI Mode)
 Add `GEMINI_API_KEY` (free tier via Google AI Studio) under **Settings → Secrets and variables → Actions**. Never commit API keys to Git. If omitted (e.g., on forked PRs), SecShield gracefully runs in deterministic fallback mode.
 
@@ -48,6 +57,6 @@ python -m secshield --target . --fixtures-dir path/to/fixtures --no-ai --output 
 
 ## Roadmap
 - [x] **Phase 1:** Core static pipeline, secret redaction, normalizer, GitHub reporter, tests, and Actions workflow (verified green on GitHub Actions)
-- [x] **Phase 2:** AI Application Blueprint analyzer, strict `PASS | FAIL | NOT VERIFIED` evaluator guardrail, and copy-paste remediation prompt generator
-- [ ] **Phase 3:** Deliberately vulnerable `demo-app/` in an isolated Docker sandbox with Playwright + OWASP ZAP baseline checks
+- [x] **Phase 2:** AI Application Blueprint analyzer, strict `PASS | FAIL | NOT VERIFIED` evaluator guardrail, and copy-paste remediation prompt generator (merged via PR #1)
+- [x] **Phase 3:** Deliberately vulnerable `demo-app/` in an isolated Docker sandbox with dynamic attack probes + optional OWASP ZAP baseline checks
 - [ ] **Phase 4:** Automated re-verification metrics and end-to-end PR walkthrough

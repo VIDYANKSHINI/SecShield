@@ -36,7 +36,7 @@ FEATURE_RULES: dict[str, tuple[tuple[str, ...], list[str]]] = {
         ["Server-side role verification", "No unauthenticated /admin routes"],
     ),
     "Database": (
-        ("db", "database", "sql", "prisma", "sequelize", "mongoose", "models", "schema", "query"),
+        ("db", "database", "sql", "prisma", "sequelize", "mongoose", "models", "query"),
         ["Parameterized database queries", "No exposed DB credentials"],
     ),
     "Payment": (

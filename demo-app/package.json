@@ -1,0 +1,13 @@
+{
+  "name": "secshield-demo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deliberately vulnerable benchmark web app for SecShield Phase 3 dynamic verification.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}
