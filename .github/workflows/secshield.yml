@@ -58,6 +58,7 @@ jobs:
       - name: Run SecShield static pipeline
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python -m secshield \
             --target . \
