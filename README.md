@@ -89,13 +89,17 @@ jobs:
 
 ## Screenshots
 
-*Rendered directly from verified live GitHub Actions runs on this repository:*
+### 1. Live GitHub Actions Run — Original Screenshot ([Run #52152758431](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52152758431))
 
-### 1. Catching & Blocking Seeded Vulnerabilities (`demo-app/` — [Run #52152758431](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52152758431))
+![Original GitHub Actions screenshot showing both CI jobs passing and both artifacts uploaded](docs/assets/github-actions-run.png)
+
+### 2. Visual Report Previews *(rendered from verified live CI outputs — GitHub hides Actions Job Summaries from signed-out viewers)*
+
+#### Catching & Blocking Seeded Vulnerabilities (`demo-app/` — [Run #52152758431](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52152758431))
 
 ![SecShield BLOCKED report for demo-app showing 6 HIGH findings and 4/4 scanners OK](docs/assets/demo-app-blocked-report.svg)
 
-### 2. Clean PR Check & Verification Metrics (PR #3 — [Run #52154947733](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52154947733))
+#### Clean PR Check & Verification Metrics (PR #3 — [Run #52154947733](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52154947733))
 
 ![SecShield PASS PR comment showing 3/3 scanners OK and 14816 ms scan time](docs/assets/secshield-pass-report.svg)
 
