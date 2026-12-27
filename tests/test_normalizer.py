@@ -131,3 +131,34 @@ def test_clean_run_passes_only_when_all_scanners_ok() -> None:
     report = build_report("run-3", "cafebabe", runs)
     assert report.summary.status == "PASS"
     assert report.summary.not_verified == 0
+
+
+def test_semgrep_requires_login_reads_local_line_and_blocks_traversal(tmp_path: Path) -> None:
+    src = tmp_path / "src" / "search.js"
+    src.parent.mkdir(parents=True)
+    src.write_text("const a = 1;\ndb.query(`SELECT * FROM users WHERE name='${q}'`);\n", encoding="utf-8")
+
+    raw = [
+        {
+            "check_id": "sqli",
+            "path": "src/search.js",
+            "start": {"line": 2},
+            "extra": {"severity": "ERROR", "message": "SQLi", "lines": "requires login"},
+        },
+        {
+            "check_id": "escape",
+            "path": "../../etc/passwd",
+            "start": {"line": 1},
+            "extra": {"severity": "ERROR", "message": "Traversal", "lines": "requires login"},
+        },
+    ]
+    report = build_report(
+        "run-4",
+        "deadbeef",
+        [ScannerRun(tool="semgrep", status="ok", findings_count=2)],
+        raw_semgrep=raw,
+        target_dir=tmp_path,
+    )
+    by_rule = {f.rule_id: f for f in report.findings}
+    assert "db.query" in by_rule["sqli"].evidence
+    assert by_rule["escape"].evidence == "requires login"
