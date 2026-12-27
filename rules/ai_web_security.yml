@@ -7,10 +7,8 @@ rules:
       category: Injection
       confidence: HIGH
     patterns:
-      - pattern-either:
-          - pattern: $DB.query(`...${$INPUT}...`, ...)
-          - pattern: $DB.execute(`...${$INPUT}...`, ...)
-      - pattern-regex: "(?i)(SELECT|INSERT|UPDATE|DELETE)\\b"
+      - pattern-regex: '\.(query|execute)\s*\(\s*`[^`]*\$\{[^}]+\}[^`]*`'
+      - pattern-regex: '(?i)(SELECT|INSERT|UPDATE|DELETE)\b'
 
   - id: secshield-py-sqli-fstring
     languages: [python]
@@ -34,7 +32,7 @@ rules:
     pattern-either:
       - pattern: $EL.innerHTML = $VAL
       - pattern: $EL.outerHTML = $VAL
-      - pattern: "dangerouslySetInnerHTML={{ __html: $VAL }}"
+      - pattern-regex: 'dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:'
 
   - id: secshield-js-express-admin-missing-auth
     languages: [javascript, typescript]

@@ -9,6 +9,24 @@ from pathlib import Path
 from secshield.schemas import ScannerRun
 
 
+_DEFAULT_GITLEAKS_CONFIG = """title = "SecShield default gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore VCS, virtualenv, cache, dependency, and temp scanner directories"
+paths = [
+  '''(^|/)__pycache__/''',
+  '''(^|/)\\.venv/''',
+  '''(^|/)\\.pytest_cache/''',
+  '''(^|/)\\.secshield-tmp/''',
+  '''(^|/)\\.git/''',
+  '''(^|/)node_modules/''',
+]
+"""
+
+
 def run_gitleaks(
     target_dir: Path,
     output_dir: Path,
@@ -50,6 +68,10 @@ def run_gitleaks(
         "--exit-code",
         "1",
     ]
+    if not (target_dir / ".gitleaks.toml").exists():
+        default_cfg = output_dir / "gitleaks-default.toml"
+        default_cfg.write_text(_DEFAULT_GITLEAKS_CONFIG, encoding="utf-8")
+        cmd.extend(["--config", str(default_cfg)])
     if not use_git:
         cmd.append("--no-git")
 

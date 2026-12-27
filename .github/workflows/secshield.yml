@@ -47,7 +47,12 @@ jobs:
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
           trivy --version
 
+      - name: Validate Semgrep rules
+        run: semgrep --validate --config rules
+
       - name: Run unit tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
         run: pytest -q
 
       - name: Run SecShield static pipeline

@@ -18,7 +18,7 @@ def test_normalize_path_windows_and_relative(tmp_path: Path) -> None:
 
 
 def test_secret_redaction_masks_raw_credentials() -> None:
-    secret = "AKIA" + "IOSFODNN7EXAMPLE"
+    secret = "".join(["AKIA", "IOSFODNN7EXAMPLE"])
     masked = redact_secret(secret)
     assert secret not in masked
     assert masked == "AKIA****MPLE"
@@ -41,7 +41,7 @@ def test_fingerprint_stable_across_line_shifts_and_distinct_secrets() -> None:
 
 
 def test_build_report_redacts_secrets_and_deduplicates() -> None:
-    fake_secret = "sk-" + "proj-" + "1234567890" + "abcdefghijklmnop"
+    fake_secret = "".join(["sk-", "proj-", "1234567890", "abcdefghijklmnop"])
     raw_gitleaks = [
         {
             "File": r".\.env",

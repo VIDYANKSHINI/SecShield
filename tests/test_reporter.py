@@ -94,7 +94,7 @@ def test_cli_end_to_end_with_fixtures(tmp_path: Path, monkeypatch: Any) -> None:
 
     fdir = tmp_path / "fixtures"
     fdir.mkdir()
-    secret = "ghp_" + "1234567890" + "abcdefghijklmnopqrstuvwxyz"
+    secret = "".join(["ghp_", "1234567890", "abcdefghijklmnopqrstuvwxyz"])
     (fdir / "gitleaks.json").write_text(
         f'[{{"File":".env","StartLine":1,"RuleID":"gh-token","Description":"GitHub Token","Secret":"{secret}","Match":"TOKEN={secret}"}}]',
         encoding="utf-8",
