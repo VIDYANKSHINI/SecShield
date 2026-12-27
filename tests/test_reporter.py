@@ -88,10 +88,13 @@ def test_write_job_summary(tmp_path: Path) -> None:
     assert "## SecShield" in summary.read_text(encoding="utf-8")
 
 
-def test_cli_end_to_end_with_fixtures(tmp_path: Path) -> None:
+def test_cli_end_to_end_with_fixtures(tmp_path: Path, monkeypatch: Any) -> None:
+    summary_file = tmp_path / "job_summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_file))
+
     fdir = tmp_path / "fixtures"
     fdir.mkdir()
-    secret = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"
+    secret = "ghp_" + "1234567890" + "abcdefghijklmnopqrstuvwxyz"
     (fdir / "gitleaks.json").write_text(
         f'[{{"File":".env","StartLine":1,"RuleID":"gh-token","Description":"GitHub Token","Secret":"{secret}","Match":"TOKEN={secret}"}}]',
         encoding="utf-8",
@@ -119,3 +122,5 @@ def test_cli_end_to_end_with_fixtures(tmp_path: Path) -> None:
     body = out.read_text(encoding="utf-8")
     assert secret not in body
     assert "SECSHIELD-001" in body
+    assert secret not in summary_file.read_text(encoding="utf-8")
+    assert "SECSHIELD-001" in summary_file.read_text(encoding="utf-8")

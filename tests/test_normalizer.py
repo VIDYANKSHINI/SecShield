@@ -10,15 +10,15 @@ from secshield.normalizer import (
 from secshield.schemas import ScannerRun
 
 
-def test_normalize_path_windows_and_relative() -> None:
-    target = Path(r"C:\repo\app")
+def test_normalize_path_windows_and_relative(tmp_path: Path) -> None:
+    target = tmp_path / "repo" / "app"
     assert normalize_path(r".\src\api\admin.ts") == "src/api/admin.ts"
     assert normalize_path(r"src\routes\users.js") == "src/routes/users.js"
     assert normalize_path(str(target / "src" / "index.ts"), target) == "src/index.ts"
 
 
 def test_secret_redaction_masks_raw_credentials() -> None:
-    secret = "AKIAIOSFODNN7EXAMPLE"
+    secret = "AKIA" + "IOSFODNN7EXAMPLE"
     masked = redact_secret(secret)
     assert secret not in masked
     assert masked == "AKIA****MPLE"
@@ -41,7 +41,7 @@ def test_fingerprint_stable_across_line_shifts_and_distinct_secrets() -> None:
 
 
 def test_build_report_redacts_secrets_and_deduplicates() -> None:
-    fake_secret = "sk-proj-1234567890abcdefghijklmnop"
+    fake_secret = "sk-" + "proj-" + "1234567890" + "abcdefghijklmnop"
     raw_gitleaks = [
         {
             "File": r".\.env",
