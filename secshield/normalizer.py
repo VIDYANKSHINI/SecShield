@@ -138,6 +138,21 @@ def parse_gitleaks(raw_items: list[dict], target_dir: Path | None = None) -> lis
     return findings
 
 
+def _read_source_line(target_dir: Path | None, file_path: str, line_no: int) -> str:
+    """Safely read a single line from target_dir when a scanner omits the snippet."""
+    if not target_dir or not file_path or line_no <= 0:
+        return ""
+    try:
+        root = target_dir.resolve()
+        candidate = (root / file_path).resolve()
+        if not candidate.is_relative_to(root) or not candidate.is_file():
+            return ""
+        lines = candidate.read_text(encoding="utf-8", errors="ignore").splitlines()
+        return lines[line_no - 1].strip() if 1 <= line_no <= len(lines) else ""
+    except OSError:
+        return ""
+
+
 def parse_semgrep(raw_items: list[dict], target_dir: Path | None = None) -> list[Finding]:
     findings: list[Finding] = []
     for item in raw_items:
@@ -154,6 +169,8 @@ def parse_semgrep(raw_items: list[dict], target_dir: Path | None = None) -> list
         snippet = str(extra.get("lines") or "")
         start_info = item.get("start") or {}
         line = int(start_info.get("line") or 0)
+        if not snippet.strip() or snippet.strip().lower() == "requires login":
+            snippet = _read_source_line(target_dir, file_path, line) or snippet
 
         findings.append(
             Finding(
