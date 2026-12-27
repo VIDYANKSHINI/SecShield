@@ -57,6 +57,23 @@ def format_markdown_report(
             )
         lines.append("")
 
+    if report.blueprint:
+        lines.extend(
+            [
+                "### Application Security Blueprint",
+                "| Feature | Control | Verdict | Evidence | Notes |",
+                "| :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for feat in report.blueprint:
+            for ctrl in feat.controls:
+                src = f"`{ctrl.evidence_source}`" if ctrl.evidence_source else "-"
+                reason = _escape_cell(ctrl.reason or "-")[:100]
+                lines.append(
+                    f"| {_escape_cell(feat.feature)} | {_escape_cell(ctrl.name)} | **{ctrl.verdict}** | {src} | {reason} |"
+                )
+        lines.append("")
+
     if not report.findings:
         if any(run.status != "ok" for run in report.scanners):
             lines.append(
@@ -90,6 +107,17 @@ def format_markdown_report(
                 lines.append(f"- Impact: {f.why_it_matters}")
             lines.append("")
         lines.append("</details>")
+
+        prompt_findings = [f for f in report.findings if f.remediation_prompt]
+        if prompt_findings:
+            lines.extend(["", "<details>", "<summary>AI Fix Prompts (Cursor / Claude Code / Copilot)</summary>", ""])
+            for f in prompt_findings:
+                lines.append(f"**{f.id} — {_escape_cell(f.title)}**")
+                lines.append("```text")
+                lines.append(f.remediation_prompt)
+                lines.append("```")
+                lines.append("")
+            lines.append("</details>")
 
     body = "\n".join(lines).strip() + "\n"
     if len(body) <= max_chars:

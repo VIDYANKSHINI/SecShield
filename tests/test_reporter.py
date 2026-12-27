@@ -115,6 +115,7 @@ def test_cli_end_to_end_with_fixtures(tmp_path: Path, monkeypatch: Any) -> None:
             "fixture-run",
             "--commit-sha",
             "abc123",
+            "--no-ai",
             "--fail-on-high",
         ]
     )
