@@ -20,6 +20,7 @@ from secshield.reporter import (
     write_job_summary,
 )
 from secshield.scanners.gitleaks_runner import run_gitleaks
+from secshield.scanners.sandbox_runner import run_sandbox
 from secshield.scanners.semgrep_runner import run_semgrep
 from secshield.scanners.trivy_runner import run_trivy
 from secshield.schemas import ScannerRun
@@ -96,6 +97,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--run-id", default=None, help="Run identifier (defaults to GITHUB_RUN_ID or UUID).")
     parser.add_argument("--commit-sha", default=None, help="Commit SHA (defaults to GITHUB_SHA or git rev-parse).")
     parser.add_argument("--fixtures-dir", type=Path, default=None, help="Read raw gitleaks/semgrep/trivy JSON from fixtures instead of running tools.")
+    parser.add_argument("--dynamic", action="store_true", help="Run isolated Docker Compose dynamic attack probes when docker-compose.yml exists.")
+    parser.add_argument("--zap", action="store_true", help="Also run OWASP ZAP baseline scan inside Docker (requires --dynamic).")
+    parser.add_argument("--sandbox-url", default="http://127.0.0.1:3000", help="Base URL exposed by the target docker-compose sandbox.")
     parser.add_argument("--no-ai", action="store_true", help="Disable LLM calls and use deterministic blueprint/prompt fallbacks only.")
     parser.add_argument("--post-github", action="store_true", help="Post/update PR comment and create Check Run using GitHub environment variables.")
     parser.add_argument("--fail-on-high", action="store_true", help="Exit with code 1 when status is BLOCKED (Critical or High findings).")
@@ -109,11 +113,15 @@ def main(argv: list[str] | None = None) -> int:
     run_id = args.run_id or os.getenv("GITHUB_RUN_ID") or uuid.uuid4().hex[:12]
     commit_sha = args.commit_sha or _detect_commit_sha(target_dir)
 
+    scanner_runs: list[ScannerRun]
+    raw_dynamic: list[dict] = []
+    raw_zap: list[dict] = []
     if args.fixtures_dir:
         fdir = args.fixtures_dir.resolve()
         gl_run, gl_raw = _load_fixture_json(fdir / "gitleaks.json", "gitleaks")
         sg_run, sg_raw = _load_fixture_json(fdir / "semgrep.json", "semgrep")
         tv_run, tv_raw = _load_fixture_json(fdir / "trivy.json", "trivy")
+        scanner_runs = [gl_run, sg_run, tv_run]
     else:
         gl_run, gl_raw = run_gitleaks(target_dir, tmp_dir, timeout_sec=args.timeout)
         sg_run, sg_raw = run_semgrep(
@@ -124,14 +132,26 @@ def main(argv: list[str] | None = None) -> int:
             timeout_sec=args.timeout,
         )
         tv_run, tv_raw = run_trivy(target_dir, tmp_dir, timeout_sec=args.timeout)
+        scanner_runs = [gl_run, sg_run, tv_run]
+        if args.dynamic:
+            dyn_runs, raw_dynamic, raw_zap = run_sandbox(
+                target_dir,
+                tmp_dir,
+                base_url=args.sandbox_url,
+                enable_zap=args.zap,
+                timeout_sec=args.timeout,
+            )
+            scanner_runs.extend(dyn_runs)
 
     report = build_report(
         run_id=run_id,
         commit_sha=commit_sha,
-        scanner_runs=[gl_run, sg_run, tv_run],
+        scanner_runs=scanner_runs,
         raw_gitleaks=gl_raw,
         raw_semgrep=sg_raw,
         raw_trivy=tv_raw,
+        raw_dynamic=raw_dynamic,
+        raw_zap=raw_zap,
         target_dir=target_dir,
     )
 
@@ -155,7 +175,8 @@ def main(argv: list[str] | None = None) -> int:
     incomplete_scanners = sum(1 for run in report.scanners if run.status != "ok")
     report.summary.passed = passed_controls
     report.summary.not_verified = not_verified_controls + incomplete_scanners
-    print(f"[secshield] Blueprint mode: {blueprint_mode}", file=sys.stderr)
+    llm_note = f" ({llm_client.last_error})" if llm_client and llm_client.last_error else ""
+    print(f"[secshield] Blueprint mode: {blueprint_mode}{llm_note}", file=sys.stderr)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report.model_dump_json(indent=2), encoding="utf-8")

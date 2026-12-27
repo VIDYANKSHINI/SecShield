@@ -237,6 +237,74 @@ def parse_trivy(raw_results: list[dict], target_dir: Path | None = None) -> list
     return findings
 
 
+def parse_dynamic(raw_items: list[dict], target_dir: Path | None = None) -> list[Finding]:
+    """Normalize runtime attack probe findings into unified Finding objects."""
+    findings: list[Finding] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        file_path = normalize_path(item.get("file"), target_dir)
+        rule_id = str(item.get("rule_id") or "dynamic-probe")
+        category = str(item.get("category") or "Runtime")
+        title = str(item.get("title") or rule_id)
+        severity = normalize_severity(item.get("severity"), default="HIGH")
+        evidence = str(item.get("evidence") or "")
+        why = str(item.get("why_it_matters") or "Runtime attack probe verified an exploitable behavior.")
+        findings.append(
+            Finding(
+                id="",
+                fingerprint=make_fingerprint(file_path, category, rule_id, title),
+                tool="dynamic",
+                source_tools=["dynamic"],
+                rule_id=rule_id,
+                severity=severity,
+                category=category,
+                title=title[:160],
+                file=file_path,
+                line=0,
+                evidence=truncate_evidence(evidence),
+                why_it_matters=why,
+            )
+        )
+    return findings
+
+
+def parse_zap(raw_alerts: list[dict], target_dir: Path | None = None) -> list[Finding]:
+    """Normalize OWASP ZAP baseline alert JSON objects into unified Finding objects."""
+    risk_map = {"3": "HIGH", "2": "MEDIUM", "1": "LOW", "0": "LOW"}
+    findings: list[Finding] = []
+    for alert in raw_alerts:
+        if not isinstance(alert, dict):
+            continue
+        rule_id = str(alert.get("pluginid") or alert.get("alertRef") or "zap-alert")
+        title = str(alert.get("name") or alert.get("alert") or rule_id)
+        risk_code = str(alert.get("riskcode") or "1")
+        severity = normalize_severity(risk_map.get(risk_code, "LOW"), default="LOW")
+        instances = alert.get("instances") or []
+        uri = ""
+        if instances and isinstance(instances[0], dict):
+            uri = str(instances[0].get("uri") or "")
+        desc = str(alert.get("desc") or "")
+        clean_desc = re.sub(r"<[^>]+>", "", desc)
+        findings.append(
+            Finding(
+                id="",
+                fingerprint=make_fingerprint(uri or "/", "DAST", rule_id, title),
+                tool="zap",
+                source_tools=["zap"],
+                rule_id=rule_id,
+                severity=severity,
+                category="DAST",
+                title=title[:160],
+                file=normalize_path(uri, target_dir) or "/",
+                line=0,
+                evidence=truncate_evidence(clean_desc or uri),
+                why_it_matters="Dynamic baseline scanning identified a runtime web security weakness.",
+            )
+        )
+    return findings
+
+
 def deduplicate_findings(items: list[Finding]) -> list[Finding]:
     """Deduplicate overlapping alerts while merging source tool attribution.
 
@@ -282,6 +350,8 @@ def build_report(
     raw_gitleaks: list[dict] | None = None,
     raw_semgrep: list[dict] | None = None,
     raw_trivy: list[dict] | None = None,
+    raw_dynamic: list[dict] | None = None,
+    raw_zap: list[dict] | None = None,
     target_dir: Path | None = None,
 ) -> SecShieldReport:
     """Normalize, redact, deduplicate, and assemble a validated SecShieldReport."""
@@ -292,6 +362,10 @@ def build_report(
         parsed.extend(parse_semgrep(raw_semgrep, target_dir))
     if raw_trivy:
         parsed.extend(parse_trivy(raw_trivy, target_dir))
+    if raw_dynamic:
+        parsed.extend(parse_dynamic(raw_dynamic, target_dir))
+    if raw_zap:
+        parsed.extend(parse_zap(raw_zap, target_dir))
 
     deduped = deduplicate_findings(parsed)
     deduped.sort(key=lambda f: (-SEVERITY_RANK[f.severity], f.file, f.line, f.rule_id))

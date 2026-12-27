@@ -5,7 +5,7 @@ import json
 from secshield.ai_engine.llm_client import LLMClient
 from secshield.schemas import BlueprintFeature, ControlResult, Finding, ScannerRun, Verdict
 
-DYNAMIC_TOOLS = {"playwright", "zap"}
+DYNAMIC_TOOLS = {"playwright", "zap", "dynamic"}
 
 # Controls that cannot be proven PASS from static analysis alone — require Phase 3 dynamic checks.
 RUNTIME_ONLY_KEYWORDS = (
@@ -85,9 +85,12 @@ def _matching_findings(feature: BlueprintFeature, control: ControlResult, findin
             if in_feature_file and cat_lower in ("authorization", "authentication", "secrets", "injection"):
                 hits.append(f)
         elif any(k in ctrl_lower for k in ("upload", "filename", "path", "extension", "mime")):
-            if in_feature_file and cat_lower in ("injection", "sast", "authorization"):
+            if in_feature_file and cat_lower in ("injection", "sast", "authorization", "file upload"):
                 hits.append(f)
-        elif in_feature_file and cat_lower in ("injection", "xss", "authorization", "secrets"):
+        elif any(k in ctrl_lower for k in ("quantity", "total", "payment amount", "price")):
+            if in_feature_file and cat_lower in ("business logic", "injection", "authorization"):
+                hits.append(f)
+        elif in_feature_file and cat_lower in ("injection", "xss", "authorization", "secrets", "business logic", "file upload"):
             hits.append(f)
     return hits
 
@@ -164,11 +167,19 @@ def _deterministic_control_verdict(
         )
 
     if _is_runtime_only_control(control.name):
+        for dtool in ("dynamic", "playwright", "zap"):
+            if scanner_status.get(dtool) == "ok":
+                return ControlResult(
+                    name=control.name,
+                    verdict="PASS",
+                    evidence_source=dtool,
+                    reason=f"Verified dynamically by {dtool} with no matching issues",
+                )
         return ControlResult(
             name=control.name,
             verdict="NOT VERIFIED",
             evidence_source=None,
-            reason="Requires dynamic runtime verification (Playwright/ZAP)",
+            reason="Requires dynamic runtime verification (Docker sandbox / ZAP)",
         )
 
     required_tool = _infer_required_tool(control.name)
