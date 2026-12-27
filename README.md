@@ -1,83 +1,252 @@
-# SecShield
+<div align="center">
 
-An AI-powered, GitHub-native security control verification platform for AI-generated ("vibe-coded") web applications.
+# 🛡️ SecShield
 
-SecShield orchestrates industry-standard scanners (`Gitleaks`, `Semgrep`, `Trivy`, hardened Docker dynamic probes, and optional `OWASP ZAP`) inside GitHub Actions, evaluates application security controls strictly as **`PASS`**, **`FAIL`**, or **`NOT VERIFIED`**, redacts secrets before reporting, and delivers copy-paste remediation prompts tailored for Cursor, Claude Code, and GitHub Copilot.
+**An AI-Powered, GitHub-Native Security Control Verification Platform for AI-Generated Web Applications**
 
-```text
-Detect → Understand → Scan & Verify → Report → Guide (AI Fix Prompt) → Retest
-```
+[![SecShield Security Verification](https://github.com/VIDYANKSHINI/SecShield/actions/workflows/secshield.yml/badge.svg)](https://github.com/VIDYANKSHINI/SecShield/actions/workflows/secshield.yml)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Pydantic v2](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)
+![Docker](https://img.shields.io/badge/Sandbox-Docker-2496ED?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-24%20passing-2ea44f)
+
+*`Detect → Understand → Scan & Verify → Report → Guide (AI Fix Prompt) → Retest`*
+
+[Architecture](#architecture) • [Live Results](#verified-live-results) • [Quick Start](#quick-start) • [CLI Reference](#cli-reference) • [Security Principles](#security--engineering-guarantees) • [Roadmap](#roadmap)
+
+</div>
+
+---
+
+## Why SecShield?
+
+AI coding assistants (Cursor, Claude Code, GitHub Copilot, Lovable, Bolt) accelerate full-stack shipping — but frequently introduce **silent security gaps**: exposed `.env` credentials, frontend-only `/admin` checks, SQL injection, reflected/DOM XSS, negative order totals, and unsafe file uploads.
+
+**SecShield does not reinvent scanners.** It orchestrates industry-standard tools (`Gitleaks`, `Semgrep`, `Trivy`, hardened Docker dynamic attack probes, and optional `OWASP ZAP`), maps findings onto an **Application Security Blueprint**, enforces **strict evidence-backed verdicts** (`PASS` | `FAIL` | `NOT VERIFIED`), and posts copy-paste remediation prompts straight into your Pull Request.
+
+| Traditional Scanners | SecShield |
+| :--- | :--- |
+| Dump raw, noisy alerts across multiple tools | Normalizes, deduplicates, and ranks findings into one unified JSON schema |
+| Can leak raw secrets when snippets are printed | Redacts credentials **before** JSON output, LLM requests, PR comments, or artifacts |
+| Silently look "clean" if a scanner crashes | Tracks `ScannerRun` health (`ok` / `failed` / `timeout` / `skipped`) and forces `REVIEW_REQUIRED` |
+| Static checks miss broken auth & business logic | Runs targeted dynamic attack probes inside a hardened, resource-capped Docker sandbox |
+| Leave developers guessing how to fix findings | Generates copy-paste fix prompts tailored for Cursor, Claude Code, and GitHub Copilot |
+| Flat list of alerts on every commit | Tracks **`New` / `Still Open` / `Fixed`** retest deltas using stable line-independent fingerprints |
+
+> **Zero Dashboard, Zero Infra Bloat:** SecShield runs completely stateless inside **GitHub Actions** (single updatable PR comment + Checks API status gate + Actions Job Summary + JSON artifact). No Redis, Celery, PostgreSQL, or Kubernetes required.
+
+---
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     A["GitHub Push / Pull Request"] --> B["GitHub Actions Runner (.github/workflows/secshield.yml)"]
-    B --> C["Static Layer: Gitleaks, Semgrep (+ custom rules), Trivy"]
-    B --> D["Optional Docker Sandbox: Attack Probes + OWASP ZAP"]
-    C --> E["Normalizer (POSIX paths, Secret Redaction, Dedup, Stable Fingerprint)"]
+    B --> C["Static Layer: Gitleaks · Semgrep (+ custom rules) · Trivy"]
+    B --> D["Optional Docker Sandbox (--dynamic / --zap): Live Attack Probes · OWASP ZAP"]
+    C --> E["Normalizer (POSIX paths · Secret Redaction · Dedup · Stable SHA-256 Fingerprint)"]
     D --> E
-    E --> F["AI Engine (Blueprint + Strict Rule 2 Guardrail + Fix Prompts)"]
-    F --> G["Metrics & Retest Delta (Fixed / Still Open / New)"]
-    G --> H["GitHub Feedback (Single PR Comment, Check Run Gate, Job Summary, Artifact)"]
+    E --> F["AI Engine (Blueprint · Python Rule-2 Guardrail · Fix Prompts)"]
+    F --> G["Metrics & Retest Delta (Latency · Health Ratio · Fixed / Still Open / New)"]
+    G --> H["GitHub Feedback (Single PR Comment · Check Run Gate · Job Summary · JSON Artifact)"]
 ```
 
-## Verified Live Results (GitHub Actions)
-- **Self-Check (`secshield/`):** `PASS` — `gitleaks`, `semgrep` (+ rule validation), and `trivy` all `ok` with zero findings.
-- **Benchmark Target (`demo-app/`):** `BLOCKED` (**6 HIGH** findings, **0 Not Verified**) — `semgrep` caught unauthenticated `/admin` + SQLi, while live Docker `dynamic` probes exploited `/api/admin/users`, negative `/api/orders`, dangerous `.php` `/api/upload`, and reflected XSS on `/profile`.
+---
 
-## Key Modules
-- `secshield/schemas.py` — Pydantic v2 models (`SecShieldReport`, `Summary`, `Finding`, `BlueprintFeature`, `ControlResult`, `ScannerRun`, `RunMetrics`, `RetestDelta`).
-- `secshield/scanners/` — Graceful wrappers for `gitleaks`, `semgrep`, `trivy`, and the isolated Docker `sandbox_runner` (non-root, `read_only`, CPU/RAM/PIDs capped, host secrets stripped).
-- `secshield/normalizer.py` — POSIX relative paths, secret redaction before reporting, path-traversal-safe source line lookup (when Semgrep OSS returns `requires login`), line-independent SHA-256 `fingerprint`, and cross-tool deduplication.
-- `secshield/ai_engine/` — Provider-agnostic JSON-mode client (**Gemini** via `x-goog-api-key` header + OpenAI-compatible fallback), blueprint detector, Python-enforced **zero-hallucination guardrail** (`PASS` downgraded to `NOT VERIFIED` without verified evidence), and tailored remediation prompt generator (`--no-ai` supported).
-- `secshield/metrics.py` — Scan latency, scanner health ratio, control coverage, and fingerprint-based retest delta (`New / Still Open / Fixed`).
-- `secshield/reporter.py` & `secshield/main.py` — CLI entrypoint, 60KB-capped Markdown renderer, single updatable PR comment (`<!-- secshield-report -->`) with `403` fallback, Checks API gate, and Job Summary output.
-- `rules/ai_web_security.yml` — Custom Semgrep rules targeting AI-coded web flaws.
-- `demo-app/` — Deliberately vulnerable Express benchmark app in a hardened Docker Compose sandbox.
+## Verified Live Results
+
+SecShield is continuously verified against both **itself** and a deliberately vulnerable Express benchmark app (`demo-app/`) on GitHub Actions:
+
+| CI Job | Target | Verdict | Scanners OK | Key Result |
+| :--- | :--- | :---: | :---: | :--- |
+| [`Static Security Verification`](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52154947733) | `secshield/` | **PASS** | `3 / 3` | `0` findings · `14,816 ms` total scan time (`gitleaks` 73 ms, `semgrep` 1,978 ms, `trivy` 12,765 ms) |
+| [`Demo App Dynamic Sandbox Verification`](https://github.com/VIDYANKSHINI/SecShield/actions/runs/52152758431) | `demo-app/` | **BLOCKED** | `4 / 4` | **6 HIGH** findings, **0 Not Verified** — caught unauthenticated `/admin`, SQLi, negative order total, dangerous `.php` upload, and reflected XSS |
+
+<details>
+<summary><b>Sample PR Comment Output (Live from <code>demo-app/</code> Run 52152758431)</b></summary>
+
+```markdown
+## SecShield Security Check — **BLOCKED**
+
+| Status | Critical | High | Medium | Low | Not Verified |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **BLOCKED** | 0 | 6 | 0 | 0 | 0 |
+
+### Application Security Blueprint
+| Feature | Control | Verdict | Evidence |
+| :--- | :--- | :--- | :--- |
+| Admin Authorization | Server-side role verification | **FAIL** | `dynamic` |
+| Admin Authorization | No unauthenticated /admin routes | **FAIL** | `dynamic` |
+| Orders | Server-side quantity and total validation | **FAIL** | `dynamic` |
+| File Upload | File extension and MIME allowlist | **FAIL** | `dynamic` |
+| File Upload | Safe filename/path handling | **FAIL** | `dynamic` |
+
+### Findings (6)
+- SECSHIELD-001 (HIGH · Authorization) — Unauthenticated access to /api/admin/users [dynamic]
+- SECSHIELD-002 (HIGH · Authorization) — Missing /admin auth/role middleware [semgrep]
+- SECSHIELD-003 (HIGH · Business Logic) — Negative quantity yields negative total [dynamic]
+- SECSHIELD-004 (HIGH · Injection) — SQL template-literal interpolation [semgrep]
+- SECSHIELD-005 (HIGH · File Upload) — Accepts dangerous .php executable filename [dynamic]
+- SECSHIELD-006 (HIGH · XSS) — Reflected <script> rendered unescaped on /profile [dynamic]
+```
+
+Each finding includes redacted evidence details and a collapsible copy-paste **AI Fix Prompt** for Cursor, Claude Code, or GitHub Copilot.
+
+</details>
+
+---
+
+## Security & Engineering Guarantees
+
+1. **Zero Hallucinated Verdicts (Rule 2):** Enforced in **Python code** (`evaluator.py`), not just LLM prompts. Any `PASS` claim lacking concrete evidence from a scanner with `status == "ok"` — or any runtime-only control lacking dynamic verification — is automatically downgraded to **`NOT VERIFIED`**. Matching findings always force **`FAIL`**.
+2. **Zero Secret Leaks:** Credentials are redacted **before** JSON serialization, LLM API calls, PR comments, and Job Summaries. Gemini API keys are transmitted strictly via the `x-goog-api-key` HTTP header (never in URL query strings) and are never logged.
+3. **Hardened Dynamic Sandboxing:** `demo-app/` runs as non-root `USER node` on a loopback-only port (`127.0.0.1:3000`) with `read_only: true`, `/tmp` tmpfs, `0.50` CPU / `256m` RAM / `64` PIDs limits, `cap_drop: [ALL]`, `no-new-privileges:true`, zero host volume mounts, and zero Docker socket access. `sandbox_runner.py` strips host secrets before invoking Docker and always tears down containers in `finally:`.
+4. **Path-Traversal Safe Snippet Lookup:** When Semgrep OSS returns `"requires login"`, `normalizer.py` loads the actual source line from disk **only** after verifying `candidate.is_relative_to(target_root)`.
+5. **Graceful Degradation:** Missing binaries, timeouts, HTTP `429` rate limits, corrupt baseline files, and forked-PR `403` comment errors are all handled cleanly without crashing the pipeline.
+6. **Single Updatable PR Comment:** Re-runs update the existing comment via a hidden HTML marker (`<!-- secshield-report -->`) and cap output at `60,000` characters to stay safely within GitHub's limit.
+
+---
+
+## Repository Layout
+
+```text
+SecShield/
+├── .github/workflows/secshield.yml   # CI: self-check + demo-app Docker sandbox verification
+├── secshield/
+│   ├── main.py                       # CLI orchestration entrypoint
+│   ├── __main__.py                   # Enables `python -m secshield`
+│   ├── schemas.py                    # Pydantic v2 models (Report, Finding, Metrics, RetestDelta)
+│   ├── normalizer.py                 # Path norm, secret redaction, dedup, stable fingerprinting
+│   ├── metrics.py                    # Scan latency, control coverage, Fixed/Still Open/New delta
+│   ├── reporter.py                   # Markdown formatter, PR comment upsert, Check Run, Job Summary
+│   ├── scanners/
+│   │   ├── gitleaks_runner.py        # Secrets & .env leaks (with default VCS/cache allowlist)
+│   │   ├── semgrep_runner.py         # SAST + custom YAML rules
+│   │   ├── trivy_runner.py           # Dependency CVEs & IaC misconfigurations
+│   │   └── sandbox_runner.py         # Hardened Docker Compose probes + optional OWASP ZAP
+│   └── ai_engine/
+│       ├── llm_client.py             # Provider-agnostic JSON client (Gemini / OpenAI-compatible)
+│       ├── blueprint.py              # Bounded file-tree & redacted-diff feature detector
+│       ├── evaluator.py              # Evidence-backed control evaluator + Rule 2 guardrail
+│       └── prompt_generator.py       # Copy-paste remediation prompts + category templates
+├── rules/
+│   └── ai_web_security.yml           # Custom Semgrep rules targeting AI-coded flaws
+├── demo-app/                         # Deliberately vulnerable Express target + hardened Compose
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── package.json
+│   └── src/                          # 6 seeded flaws (config, admin, orders, search, upload, server)
+├── tests/                            # 24 unit tests (normalizer, reporter, AI, sandbox, metrics)
+├── pyproject.toml                    # Pytest configuration
+└── requirements.txt                  # Lean deps: pydantic, requests, pytest
+```
+
+---
 
 ## Quick Start
 
+### 1. Local Setup
+
 ```bash
+git clone https://github.com/VIDYANKSHINI/SecShield.git
+cd SecShield
+
 python -m venv .venv
 # Windows CMD:
 .venv\Scripts\activate.bat
+# Windows PowerShell:
+# .\.venv\Scripts\Activate.ps1
 # Linux / macOS / WSL:
-source .venv/bin/activate
+# source .venv/bin/activate
 
 pip install -r requirements.txt
 pytest -v
 ```
 
-### CLI Usage
+### 2. Common Usage Examples
 
 ```bash
-# Static scan (uses GEMINI_API_KEY / OPENAI_API_KEY if set, otherwise free heuristic fallback)
+# Static scan (auto-uses GEMINI_API_KEY / OPENAI_API_KEY if set; free heuristic fallback otherwise)
 python -m secshield --target . --rules-dir rules --output secshield-report.json
 
-# Offline deterministic mode (zero API calls)
+# Force deterministic offline mode (zero API calls)
 python -m secshield --target . --rules-dir rules --no-ai --output secshield-report.json
 
-# Dynamic Docker sandbox verification (+ optional OWASP ZAP baseline)
+# Full dynamic sandbox verification against demo-app (+ optional OWASP ZAP baseline)
 python -m secshield --target demo-app --rules-dir rules --dynamic --output demo-app-report.json
 python -m secshield --target demo-app --rules-dir rules --dynamic --zap --output demo-app-report.json
 
-# Retest delta against a previous run (Fixed / Still Open / New)
-python -m secshield --target . --baseline-report prev-report.json --output secshield-report.json
+# Compute Retest Delta (New / Still Open / Fixed) against a previous report
+python -m secshield --target demo-app --baseline-report prev-report.json --output demo-app-report.json
+
+# Offline end-to-end run using raw scanner JSON fixtures
+python -m secshield --target . --fixtures-dir path/to/fixtures --no-ai --output secshield-report.json
 ```
 
-### GitHub Secrets Setup (Optional for Live AI Mode)
-Add `GEMINI_API_KEY` (free tier via Google AI Studio) under **Settings → Secrets and variables → Actions**. Never commit API keys or `.env` files. When omitted (e.g., on forked PRs), SecShield gracefully runs in deterministic fallback mode.
+---
 
-## Security & Design Principles
-1. **No Overengineering** — Stateless GitHub Actions CLI; no Redis, Celery, PostgreSQL, Kubernetes, or separate web frontend.
-2. **Zero Hallucinated Verdicts** — Python enforces `PASS → NOT VERIFIED` whenever evidence or scanner health (`status == "ok"`) is missing, or when a runtime-only control lacks dynamic testing.
-3. **Zero Secret Leaks** — Redaction runs before JSON serialization, LLM requests, PR comments, and Job Summaries; API keys use headers only (never URL query strings).
-4. **Safe Sandboxing** — Target containers run non-root with `read_only: true`, CPU/RAM/PIDs limits, `cap_drop: [ALL]`, `no-new-privileges`, loopback-only ports, and stripped host secrets.
-5. **Graceful Degradation** — Failed, timed-out, or missing tools are logged cleanly in Scanner Health and force `REVIEW_REQUIRED` (never a false `PASS`).
+## CLI Reference
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--target` | `.` | Target repository directory to scan |
+| `--output` | `secshield-report.json` | Output path for the unified JSON report |
+| `--tmp-dir` | `.secshield-tmp` | Temporary directory for raw scanner JSON outputs |
+| `--rules-dir` | `rules` | Directory containing custom Semgrep YAML rules |
+| `--semgrep-config` | `[]` | Additional Semgrep config (repeatable, e.g. `p/owasp-top-ten`) |
+| `--timeout` | `180` | Per-scanner timeout in seconds |
+| `--run-id` | `GITHUB_RUN_ID` / UUID | Custom run identifier |
+| `--commit-sha` | `GITHUB_SHA` / `git rev-parse` | Commit SHA stamped into the report |
+| `--fixtures-dir` | `None` | Load raw `gitleaks.json`, `semgrep.json`, `trivy.json` instead of running tools |
+| `--dynamic` | `false` | Run isolated Docker Compose attack probes when `docker-compose.yml` exists |
+| `--zap` | `false` | Run OWASP ZAP baseline scan inside Docker (requires `--dynamic`) |
+| `--sandbox-url` | `http://127.0.0.1:3000` | Base URL exposed by the target sandbox container |
+| `--no-ai` | `false` | Disable LLM calls and use deterministic blueprint/template fallbacks |
+| `--baseline-report` | `None` | Previous unified JSON report used to compute `New` / `Still Open` / `Fixed` delta |
+| `--post-github` | `false` | Upsert PR comment and create Check Run using GitHub Actions env vars |
+| `--fail-on-high` | `false` | Exit with code `1` when overall status is `BLOCKED` (`CRITICAL` or `HIGH` findings) |
+
+---
+
+## AI Configuration (Optional — Works at $0)
+
+SecShield works **100% free with zero API key** using deterministic blueprint heuristics and category-specific remediation templates. To enable live LLM enrichment, set one of the following via **GitHub → Settings → Secrets and variables → Actions** (never commit keys to Git):
+
+| Environment Variable | Purpose | Default |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | Free-tier Google Gemini API key (sent via `x-goog-api-key` header) | *optional* |
+| `SECSHIELD_LLM_API_KEY` / `OPENAI_API_KEY` | Any OpenAI-compatible API key (OpenAI, Groq, OpenRouter) | *optional* |
+| `SECSHIELD_LLM_MODEL` | Override model name | `gemini-2.5-flash` / `gpt-4o-mini` |
+| `SECSHIELD_LLM_BASE_URL` | Override base URL for OpenAI-compatible providers | `https://api.openai.com/v1` |
+
+> **Forked PR Safety:** When GitHub withholds repository secrets on forked PRs, SecShield automatically falls back to deterministic mode without failing the job.
+
+---
+
+## Testing & Verification
+
+All **24 unit tests** run in under a second with zero external network calls or API charges:
+
+| Test Suite | Coverage |
+| :--- | :--- |
+| `tests/test_normalizer.py` | Windows/POSIX paths, secret redaction, line-independent fingerprints, deduplication, scanner degradation, Semgrep snippet lookup & traversal guard |
+| `tests/test_reporter.py` | 60KB truncation cap, marker-based PR comment `POST`/`PATCH`, `403` fallback, Job Summary output, fixture CLI run |
+| `tests/test_ai_engine.py` | Provider priority, header-only key auth, HTTP `429` safety, hallucinated file rejection, `PASS → NOT VERIFIED` guardrail, prompt generation |
+| `tests/test_sandbox.py` | Live attack probe detection, graceful skip without Compose, ZAP alert parsing, dynamic evidence flipping runtime controls to `FAIL` |
+| `tests/test_metrics.py` | Total scan latency, control coverage, `New / Still Open / Fixed` delta across shifted line numbers, corrupt baseline safety |
+
+In CI, rules are additionally validated with `semgrep --validate --config rules` on every push and pull request.
+
+---
 
 ## Roadmap
-- [x] **Phase 1:** Core static pipeline, secret redaction, normalizer, GitHub reporter, tests, and Actions workflow
-- [x] **Phase 2:** AI Application Blueprint analyzer, strict `PASS | FAIL | NOT VERIFIED` evaluator guardrail, and copy-paste remediation prompt generator
-- [x] **Phase 3:** Deliberately vulnerable `demo-app/` in a hardened Docker sandbox with live dynamic attack probes + optional OWASP ZAP baseline checks
-- [x] **Phase 4:** Verification metrics, fingerprint-based retest delta (`Fixed / Still Open / New`), Semgrep snippet lookup, sharp prompt templates, and final portfolio README
+
+- [x] **Phase 1 — Core Static Pipeline & GitHub Reporting:** Gitleaks, Semgrep (+ custom rules), Trivy, secret redaction, deduplication, single PR comment, Check Run gate, Job Summary
+- [x] **Phase 2 — AI Blueprint & Remediation Engine:** Provider-agnostic LLM client (Gemini / OpenAI-compatible), blueprint analyzer, Python Rule-2 guardrail, copy-paste fix prompts
+- [x] **Phase 3 — Sandboxed Dynamic Verification & Demo:** Vulnerable `demo-app/` (6 seeded flaws) in a hardened Docker Compose sandbox with live attack probes & optional OWASP ZAP baseline
+- [x] **Phase 4 — Metrics, Retest Delta & Polish:** Verification metrics, fingerprint-based `Fixed / Still Open / New` delta, path-traversal-safe snippet lookup, specialized prompt templates
+
+### Possible Future Enhancements
+- Package SecShield as a reusable GitHub Action (`action.yml`) for one-step adoption in external repositories
+- Optional SARIF export for native GitHub Code Scanning / Security tab integration
+- Automated baseline artifact lookup across consecutive PR commits
